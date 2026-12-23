@@ -27,7 +27,7 @@ function absolute_url(string $path = ''): string
 {
     $site = rtrim((string) config('site_url'), '/');
     if ($site === '') {
-        $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+        $https = is_https();
         $host  = preg_replace('/[^A-Za-z0-9.:\-\[\]]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
         $site  = ($https ? 'https' : 'http') . '://' . $host . rtrim(site_root(), '/');
     }

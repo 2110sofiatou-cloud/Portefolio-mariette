@@ -1,0 +1,7 @@
+# Apache (XAMPP ou hébergeur PHP). Sur Vercel, ces règles sont dans le Caddyfile.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Images des articles rangées dans la base
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^uploads/blog/([a-f0-9]{32}\.(?:jpg|png|webp))$ media.php?f=$1 [L]
+</IfModule>

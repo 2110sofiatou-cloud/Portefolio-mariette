@@ -1,6 +1,8 @@
 <?php
-/* Modèle de configuration : à copier sous le nom config.php, puis à remplir.
-   config.php contient des secrets et n'est jamais envoyé sur GitHub. */
+/* Modèle de configuration pour XAMPP ou un hébergeur PHP : à copier sous le nom config.php, puis à remplir.
+   config.php contient des secrets et n'est jamais envoyé sur GitHub.
+   Sur Vercel, pas de fichier : les variables d'environnement DATABASE_URL (Postgres Neon),
+   SITE_URL et RECOVERY_KEY remplacent ces réglages. */
 return [
     'db_host' => 'localhost',
     'db_port' => 3306,

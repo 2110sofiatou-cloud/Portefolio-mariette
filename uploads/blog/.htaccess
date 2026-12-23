@@ -1,4 +1,5 @@
-# Ce dossier ne sert que des images : tout autre fichier est refusé
+# Ce dossier ne sert que des images : tout autre fichier est refusé.
+# Les images rangées dans la base (sans fichier ici) sont servies par media.php (voir /.htaccess).
 Options -Indexes
 <FilesMatch "(?<!\.jpg)(?<!\.png)(?<!\.webp)$">
   Require all denied

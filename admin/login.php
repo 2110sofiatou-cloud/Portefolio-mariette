@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok = false;
         }
         if ($ok) {
-            query('DELETE FROM login_attempts WHERE ip = ?', [$_SERVER['REMOTE_ADDR']]);
+            query('DELETE FROM login_attempts WHERE ip = ?', [client_ip()]);
             if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
                 $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
                 query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_in($user);
             redirect('index.php');
         }
-        query('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)', [$_SERVER['REMOTE_ADDR'], now()]);
+        query('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)', [client_ip(), now()]);
         $error = 'Identifiant ou mot de passe incorrect.';
     }
 }

@@ -23,6 +23,7 @@ if (!$_POST && !$_FILES) { // PHP vide tout quand l'envoi dépasse post_max_size
 if (!csrf_valid()) {
     reply(403, ['error' => 'Votre session a changé. Enregistrez votre article, puis réessayez.']);
 }
+ensure_schema();
 $file = $_FILES['image'] ?? [];
 if (is_array($file['tmp_name'] ?? null)) {
     reply(400, ['error' => 'Envoyez une seule image à la fois.']);

@@ -27,3 +27,10 @@ CREATE TABLE IF NOT EXISTS posts (
   updated_at DATETIME NOT NULL,
   KEY status_date (status, published_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS images (
+  name VARCHAR(40) NOT NULL PRIMARY KEY,
+  mime VARCHAR(20) NOT NULL,
+  data MEDIUMTEXT NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -22,28 +22,93 @@ require __DIR__ . '/html.php';
 require __DIR__ . '/images.php';
 require __DIR__ . '/posts.php';
 
+/* Réglages : app/config.php en local (XAMPP), variables d'environnement en ligne (Vercel).
+   Variables reconnues : DATABASE_URL (Postgres, fournie par Neon), SITE_URL, RECOVERY_KEY. */
 function config(string $key)
 {
     static $config = null;
     if ($config === null) {
         $file = __DIR__ . '/config.php';
-        if (!is_file($file)) {
-            throw new RuntimeException('app/config.php est absent : copier config.example.php.');
-        }
-        $config = require $file;
+        $config = is_file($file) ? require $file : [];
+        $env = [
+            'database_url' => env('DATABASE_URL_UNPOOLED') ?: env('DATABASE_URL') ?: env('POSTGRES_URL_NON_POOLING') ?: env('POSTGRES_URL'),
+            'site_url'     => env('SITE_URL'),
+            'setup_key'    => env('RECOVERY_KEY'),
+        ];
+        $config = array_merge($config, array_filter($env, fn($v) => $v !== ''));
     }
     return $config[$key] ?? null;
 }
 
+function env(string $name): string
+{
+    $v = getenv($name);
+    return is_string($v) ? trim($v) : '';
+}
+
+/* « pgsql » en ligne (Postgres), « mysql » en local (XAMPP) */
+function db_driver(): string
+{
+    return config('database_url') ? 'pgsql' : 'mysql';
+}
+
 function connect(bool $withDatabase = true): PDO
 {
-    $dsn = 'mysql:host=' . config('db_host') . ';port=' . (int) (config('db_port') ?: 3306) . ';charset=utf8mb4'
-         . ($withDatabase ? ';dbname=' . config('db_name') : '');
-    return new PDO($dsn, config('db_user'), config('db_pass'), [
+    $options = [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,
-    ]);
+    ];
+    if (db_driver() === 'pgsql') {
+        $url = parse_url((string) config('database_url'));
+        if (!$url || empty($url['host'])) {
+            throw new RuntimeException('DATABASE_URL est mal formée.');
+        }
+        parse_str($url['query'] ?? '', $q);
+        $dsn = 'pgsql:host=' . $url['host'] . ';port=' . ($url['port'] ?? 5432)
+             . ';dbname=' . ltrim($url['path'] ?? '/postgres', '/')
+             . ';sslmode=' . preg_replace('/[^a-z-]/', '', $q['sslmode'] ?? 'require');
+        if (!empty($q['options'])) { // Neon : « endpoint=… » quand le client ne gère pas le SNI
+            $dsn .= ";options='" . str_replace("'", '', $q['options']) . "'";
+        }
+        $pdo = new PDO($dsn, urldecode($url['user'] ?? ''), urldecode($url['pass'] ?? ''), $options);
+        $pdo->exec("SET TIME ZONE 'Africa/Porto-Novo'");
+        return $pdo;
+    }
+    if (config('db_host') === null) {
+        throw new RuntimeException('Base de données non configurée : renseigner app/config.php ou DATABASE_URL.');
+    }
+    $dsn = 'mysql:host=' . config('db_host') . ';port=' . (int) (config('db_port') ?: 3306) . ';charset=utf8mb4'
+         . ($withDatabase ? ';dbname=' . config('db_name') : '');
+    return new PDO($dsn, config('db_user'), config('db_pass'), $options);
+}
+
+/* Erreur « table absente » (base pas encore installée), pour MySQL comme pour Postgres */
+function is_missing_table(PDOException $e): bool
+{
+    return in_array((string) ($e->errorInfo[1] ?? $e->getCode()), ['1049', '1146'], true)
+        || in_array((string) $e->getCode(), ['42S02', '42P01', '3D000'], true);
+}
+
+/* Adresse du visiteur ; derrière Vercel, la vraie adresse est dans un en-tête posé par Vercel */
+function client_ip(): string
+{
+    if (env('VERCEL') !== '') {
+        foreach (['HTTP_X_VERCEL_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'] as $h) {
+            if (!empty($_SERVER[$h])) {
+                return substr(trim(explode(',', $_SERVER[$h])[0]), 0, 45);
+            }
+        }
+    }
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+}
+
+function is_https(): bool
+{
+    if (env('VERCEL') !== '') {
+        return true; // Vercel ne sert le site qu'en HTTPS
+    }
+    return ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
 }
 
 function db(): PDO

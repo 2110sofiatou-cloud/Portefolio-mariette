@@ -9,7 +9,7 @@ if (current_user()) {
 if (!user_exists()) {
     redirect('setup.php');
 }
-upgrade_users();
+ensure_schema();
 
 $error = '';
 $username = input('username');
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!($error = username_error($username)) && !($error = password_error($password, raw_password('confirm')))) {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             query('UPDATE users SET username = ?, password_hash = ? WHERE id = ?', [$username, $hash, $user['id']]);
-            query('DELETE FROM login_attempts WHERE ip = ?', [$_SERVER['REMOTE_ADDR']]);
+            query('DELETE FROM login_attempts WHERE ip = ?', [client_ip()]);
             log_in(['id' => $user['id'], 'password_hash' => $hash]); // les autres appareils sont déconnectés
             new_recovery_code((int) $user['id']); // le code utilisé ne marche plus
             flash('Accès rétabli : vos nouveaux identifiants sont enregistrés.');

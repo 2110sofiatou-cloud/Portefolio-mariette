@@ -1,9 +1,11 @@
 <?php
 /* Images des articles : chaque fichier est redessiné par le serveur, ce qui
-   élimine tout contenu caché et les données GPS des photos de téléphone. */
+   élimine tout contenu caché et les données GPS des photos de téléphone.
+   Elles sont rangées dans la base (table images) : en ligne, le serveur ne garde aucun fichier.
+   Leur adresse reste « uploads/blog/<nom> » ; media.php les sert. */
 declare(strict_types=1);
 
-const IMAGE_DIR = __DIR__ . '/../uploads/blog';
+const IMAGE_DIR = __DIR__ . '/../uploads/blog'; // anciennes images enregistrées en fichiers
 const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 const IMAGE_MAX_PIXELS = 40000000;
 const IMAGE_MAX_SIDE = 1600;
@@ -64,14 +66,15 @@ function store_image(array $file): string
         }
     }
 
-    $name = bin2hex(random_bytes(16)) . '.' . $ext;
-    $target = IMAGE_DIR . '/' . $name;
-    $ok = is_dir(IMAGE_DIR) && ($ext === 'jpg' ? imagejpeg($copy, $target, 84)
-        : ($ext === 'png' ? imagepng($copy, $target, 7) : imagewebp($copy, $target, 84)));
-    if (!$ok) {
-        error_log('[blog] écriture impossible dans uploads/blog');
+    ob_start();
+    $ok = $ext === 'jpg' ? imagejpeg($copy, null, 84) : ($ext === 'png' ? imagepng($copy, null, 7) : imagewebp($copy, null, 84));
+    $bytes = (string) ob_get_clean();
+    if (!$ok || $bytes === '') {
         throw new DomainException("Le serveur n'a pas pu enregistrer l'image.");
     }
+    $name = bin2hex(random_bytes(16)) . '.' . $ext;
+    $mime = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][$ext];
+    query('INSERT INTO images (name, mime, data, created_at) VALUES (?, ?, ?, ?)', [$name, $mime, base64_encode($bytes), now()]);
     return 'uploads/blog/' . $name;
 }
 
@@ -80,8 +83,9 @@ function delete_images_of(array $post): void
 {
     preg_match_all('~uploads/blog/[a-f0-9]{32}\.(?:jpg|png|webp)~', $post['body'] . ' ' . $post['cover'], $m);
     foreach (array_unique($m[0]) as $path) {
-        $used = query('SELECT COUNT(*) FROM posts WHERE cover = ? OR INSTR(body, ?) > 0', [$path, $path])->fetchColumn();
+        $used = query('SELECT COUNT(*) FROM posts WHERE cover = ? OR body LIKE ?', [$path, '%' . $path . '%'])->fetchColumn();
         if (!$used) {
+            query('DELETE FROM images WHERE name = ?', [basename($path)]);
             @unlink(__DIR__ . '/../' . $path);
         }
     }

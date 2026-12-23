@@ -1,0 +1,31 @@
+# Serveur web sur Vercel : remplace les fichiers .htaccess utilisés par Apache (XAMPP).
+{
+	frankenphp
+}
+
+:{$PORT:80} {
+	root * /app/public
+	encode zstd gzip
+
+	# Code, réglages et fichiers internes : jamais servis
+	@private path /app /app/* /.git* *.htaccess *.sql /README*
+	respond @private 404
+
+	# Images des articles, rangées dans la base
+	@media path_regexp media ^/uploads/blog/([a-f0-9]{32}\.(jpg|png|webp))$
+	rewrite @media /media.php?f={re.media.1}
+
+	# Adresses lisibles des articles : /blog/mon-article
+	@article path_regexp article ^/blog/([a-z0-9-]+)/?$
+	rewrite @article /blog/article.php?slug={re.article.1}
+
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Pas de renvoi vers l'accueil pour les adresses inconnues : une vraie erreur 404
+	php_server {
+		try_files {path} {path}/index.php
+	}
+}

@@ -69,10 +69,12 @@ function save_post(array $p, ?array $old): int
         );
         return (int) $old['id'];
     }
-    query(
-        'INSERT INTO posts (title, slug, excerpt, body, cover, cover_alt, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [$p['title'], unique_slug($p['title'], 0), $p['excerpt'], $p['body'], $p['cover'], $p['cover_alt'], now(), now()]
-    );
+    $sql = 'INSERT INTO posts (title, slug, excerpt, body, cover, cover_alt, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+    $params = [$p['title'], unique_slug($p['title'], 0), $p['excerpt'], $p['body'], $p['cover'], $p['cover_alt'], now(), now()];
+    if (db_driver() === 'pgsql') {
+        return (int) query($sql . ' RETURNING id', $params)->fetchColumn();
+    }
+    query($sql, $params);
     return (int) db()->lastInsertId();
 }
 

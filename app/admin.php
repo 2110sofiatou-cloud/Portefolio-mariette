@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/sessions.php';
 
 const LOGIN_MAX_FAILURES = 5;
 const LOGIN_WINDOW_MINUTES = 15;
@@ -18,9 +19,12 @@ header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fo
 ini_set('session.use_strict_mode', '1');
 ini_set('session.gc_maxlifetime', '28800');
 session_name('mm_admin');
+if (db_driver() === 'pgsql') { // en ligne, plusieurs serveurs se relaient : les sessions vont dans la base
+    session_set_save_handler(new DbSessions(), true);
+}
 session_set_cookie_params([
     'path'     => rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/',
-    'secure'   => ($_SERVER['HTTPS'] ?? 'off') !== 'off' && ($_SERVER['HTTPS'] ?? '') !== '',
+    'secure'   => is_https(),
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
@@ -76,6 +80,7 @@ function require_login(): array
     if (!$user) {
         redirect('login.php');
     }
+    ensure_schema();
     return $user;
 }
 
@@ -91,27 +96,43 @@ function login_blocked(): bool
 {
     $since = date('Y-m-d H:i:s', time() - LOGIN_WINDOW_MINUTES * 60);
     query('DELETE FROM login_attempts WHERE attempted_at < ?', [$since]);
-    return query('SELECT COUNT(*) FROM login_attempts WHERE ip = ?', [$_SERVER['REMOTE_ADDR']])->fetchColumn() >= LOGIN_MAX_FAILURES;
+    return query('SELECT COUNT(*) FROM login_attempts WHERE ip = ?', [client_ip()])->fetchColumn() >= LOGIN_MAX_FAILURES;
 }
+
+const SCHEMA_VERSION = 2;
 
 function user_exists(): bool
 {
     try {
         return (bool) query('SELECT 1 FROM users LIMIT 1')->fetchColumn();
     } catch (PDOException $e) {
-        // 1049 : base inconnue ; 1146 : table absente. Le reste est une vraie panne.
-        if (in_array((int) ($e->errorInfo[1] ?? $e->getCode()), [1049, 1146], true)) {
+        if (is_missing_table($e)) {
             return false;
         }
         throw $e;
     }
 }
 
-/* Ajoute la colonne du code de secours aux bases créées avant son arrivée */
-function upgrade_users(): void
+/* Crée les tables manquantes (fichier schema propre à MySQL ou à Postgres) et complète les anciennes */
+function install_schema(PDO $pdo): void
 {
-    if (!query("SHOW COLUMNS FROM users LIKE 'recovery_hash'")->fetch()) {
-        db()->exec("ALTER TABLE users ADD recovery_hash VARCHAR(255) NOT NULL DEFAULT '' AFTER password_hash");
+    $file = __DIR__ . (db_driver() === 'pgsql' ? '/schema.pgsql.sql' : '/schema.sql');
+    foreach (array_filter(array_map('trim', explode(';', file_get_contents($file)))) as $sql) {
+        $pdo->exec($sql);
+    }
+    try {
+        $pdo->query('SELECT recovery_hash FROM users LIMIT 1');
+    } catch (PDOException $e) { // base créée avant l'arrivée du code de secours
+        $pdo->exec("ALTER TABLE users ADD recovery_hash VARCHAR(255) NOT NULL DEFAULT ''");
+    }
+}
+
+/* Une fois par session : met la base à niveau après une mise à jour du site */
+function ensure_schema(): void
+{
+    if (($_SESSION['schema'] ?? 0) < SCHEMA_VERSION) {
+        install_schema(db());
+        $_SESSION['schema'] = SCHEMA_VERSION;
     }
 }
 
@@ -123,7 +144,7 @@ function username_error(string $username): string
 /* Crée un code de secours (16 caractères), n'en garde que l'empreinte et le met de côté pour code.php */
 function new_recovery_code(int $userId): void
 {
-    upgrade_users();
+    ensure_schema();
     $code = '';
     for ($i = 0; $i < 16; $i++) {
         $code .= RECOVERY_ALPHABET[random_int(0, strlen(RECOVERY_ALPHABET) - 1)];
@@ -140,7 +161,7 @@ function normalize_code(string $code): string
 
 function record_failure(): void
 {
-    query('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)', [$_SERVER['REMOTE_ADDR'], now()]);
+    query('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)', [client_ip(), now()]);
 }
 
 function password_error(string $password, string $confirm): string

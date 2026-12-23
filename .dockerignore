@@ -1,0 +1,8 @@
+# Exclu de l'image envoyée sur Vercel
+.git
+.gitignore
+.vscode
+app/config.php
+uploads/blog/*
+!uploads/blog/.htaccess
+*.log

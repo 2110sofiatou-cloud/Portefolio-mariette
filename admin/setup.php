@@ -15,18 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = raw_password('password');
     if (!($error = username_error($username)) && !($error = password_error($password, raw_password('confirm')))) {
         try {
-            $pdo = connect();
+            $pdo = db();
         } catch (PDOException $e) {
-            if ((int) $e->getCode() !== 1049) {
+            if (db_driver() !== 'mysql' || (int) $e->getCode() !== 1049) {
                 throw $e;
             }
+            // XAMPP : la base n'existe pas encore, on la crée
             $name = str_replace('`', '', (string) config('db_name'));
             connect(false)->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-            $pdo = connect();
+            $pdo = db();
         }
-        foreach (array_filter(array_map('trim', explode(';', file_get_contents(__DIR__ . '/../app/schema.sql')))) as $sql) {
-            $pdo->exec($sql);
-        }
+        install_schema($pdo);
         if (user_exists()) { // un autre envoi vient de créer le compte
             redirect('login.php');
         }

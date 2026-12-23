@@ -179,11 +179,39 @@
   });
 
   /* ---------- Images ---------- */
+  /* Les photos lourdes sont réduites dans le navigateur avant l'envoi : en ligne (Vercel),
+     un envoi ne peut pas dépasser 4,5 Mo. Le serveur les redessine ensuite à 1600 px. */
+  var SEND_MAX = 3 * 1024 * 1024;
+  function shrink(file) {
+    if (file.size <= SEND_MAX || !window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var ratio = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * ratio);
+      canvas.height = Math.round(bmp.height * ratio);
+      canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      var type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp"; // WebP garde la transparence des PNG
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (blob) {
+          if (!blob || (blob.type !== "image/jpeg" && blob.type !== "image/webp")) {
+            canvas.toBlob(function (jpg) { resolve(jpg || file); }, "image/jpeg", 0.88); // navigateur sans WebP
+          } else {
+            resolve(blob);
+          }
+        }, type, 0.88);
+      });
+    }).catch(function () { return file; });
+  }
+
   function upload(file) {
     if (file.size > 15 * 1024 * 1024) return Promise.reject(new Error("Cette image est trop lourde (15 Mo au maximum)."));
+    return shrink(file).then(send);
+  }
+
+  function send(file) {
     var data = new FormData();
     data.append("csrf", form.elements.csrf.value);
-    data.append("image", file);
+    data.append("image", file, file.name || "image");
     return fetch("upload.php", { method: "POST", body: data }).catch(function () {
       throw new Error("Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.");
     }).then(function (r) {

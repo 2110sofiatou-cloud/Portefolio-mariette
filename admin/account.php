@@ -3,7 +3,6 @@
 declare(strict_types=1);
 require __DIR__ . '/../app/admin.php';
 $user = require_login();
-upgrade_users();
 $user = query('SELECT * FROM users WHERE id = ?', [$user['id']])->fetch();
 
 $error = '';
