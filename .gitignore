@@ -1,0 +1,5 @@
+# Identifiants de la base : propres à chaque serveur
+/app/config.php
+# Images envoyées depuis l'administration
+/uploads/blog/*
+!/uploads/blog/.htaccess

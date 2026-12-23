@@ -1,16 +1,29 @@
-<!DOCTYPE html>
+<?php
+/* Accueil du portfolio. Seule la section « Derniers articles » vient de la base ;
+   si la base ne répond pas, la page s'affiche sans elle. */
+$latest = [];
+try {
+    require __DIR__ . '/app/public.php';
+    $latest = latest_posts(3);
+} catch (Throwable $e) {
+    error_log('[blog] ' . $e->getMessage());
+}
+?><!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mariette Mandjan, éducation environnementale et climat</title>
   <meta name="description" content="Portfolio de Kadoukpè Mariette Mandjan, enseignante des SVT engagée dans l'éducation environnementale au Bénin. À la COP31, elle suivra les négociations sur les Pertes et Préjudices.">
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#183D32">
+  <meta name="theme-color" content="#7A8B7B">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+<?php if ($latest): ?>
+  <link rel="stylesheet" href="assets/css/blog.css">
+  <link rel="alternate" type="application/rss+xml" title="Blog de Mariette Mandjan" href="blog/rss.php">
+<?php endif ?>
   <script>document.documentElement.classList.add("is-loading");</script>
 </head>
 <body>
@@ -48,6 +61,9 @@
           <li><a href="#profil" data-i18n="nav.profile"></a></li>
           <li><a href="#projets" data-i18n="nav.projects"></a></li>
           <li><a href="#expertise" data-i18n="nav.expertise"></a></li>
+<?php if ($latest): ?>
+          <li><a href="blog/" data-i18n="nav.blog"></a></li>
+<?php endif ?>
           <li><a href="#contact" data-i18n="nav.contact"></a></li>
         </ul>
       </nav>
@@ -68,6 +84,9 @@
         <li><a href="#profil"><span data-i18n="nav.profile"></span></a></li>
         <li><a href="#projets"><span data-i18n="nav.projects"></span></a></li>
         <li><a href="#expertise"><span data-i18n="nav.expertise"></span></a></li>
+<?php if ($latest): ?>
+        <li><a href="blog/"><span data-i18n="nav.blog"></span></a></li>
+<?php endif ?>
         <li><a href="#collaborer"><span data-i18n="nav.collab"></span></a></li>
         <li><a href="#contact"><span data-i18n="nav.contact"></span></a></li>
       </ol>
@@ -233,6 +252,27 @@
     </section>
 
    
+
+<?php if ($latest): ?>
+    <!-- ================= BLOG : 3 derniers articles publiés (écrits en français) ================= -->
+    <section class="sec home-blog" id="blog" aria-labelledby="blog-title">
+      <div class="wrap">
+        <header class="sec-head sec-head-split reveal">
+          <div>
+            <h2 id="blog-title" tabindex="-1" data-i18n-html="blog.title"></h2>
+            <p class="home-blog-note" data-i18n="blog.note"></p>
+          </div>
+          <a class="tlink" href="blog/"><span data-i18n="blog.all"></span> <span aria-hidden="true">→</span></a>
+        </header>
+        <ul class="post-grid">
+<?php foreach ($latest as $post): ?>
+          <?= post_card($post, 'h3', true) ?>
+
+<?php endforeach ?>
+        </ul>
+      </div>
+    </section>
+<?php endif ?>
 
     <!-- ================= 07 COLLABORER ================= -->
     <section class="sec collab" id="collaborer" aria-labelledby="col-title">

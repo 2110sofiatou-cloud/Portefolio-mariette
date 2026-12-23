@@ -1,0 +1,8 @@
+# Ce dossier ne sert que des images : tout autre fichier est refusé
+Options -Indexes
+<FilesMatch "(?<!\.jpg)(?<!\.png)(?<!\.webp)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>

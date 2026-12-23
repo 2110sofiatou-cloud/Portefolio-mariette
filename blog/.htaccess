@@ -1,0 +1,8 @@
+# Adresses lisibles : blog/mon-article -> article.php?slug=mon-article
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9-]+)/?$ article.php?slug=$1 [L,QSA]
+</IfModule>

@@ -259,7 +259,7 @@
   /* ---------- Section active ---------- */
   function initActive() {
     var links = $$('.nav a, .mobile-menu a');
-    var ids = ["hero", "profil", "expertise", "projets", "collaborer", "contact"];
+    var ids = ["hero", "profil", "expertise", "projets", "blog", "collaborer", "contact"];
     if (!("IntersectionObserver" in window)) return; // J1 - indicateur facultatif : la navigation reste fonctionnelle
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
