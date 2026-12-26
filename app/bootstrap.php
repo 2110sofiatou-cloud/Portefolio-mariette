@@ -31,13 +31,34 @@ function config(string $key)
         $file = __DIR__ . '/config.php';
         $config = is_file($file) ? require $file : [];
         $env = [
-            'database_url' => env('DATABASE_URL_UNPOOLED') ?: env('DATABASE_URL') ?: env('POSTGRES_URL_NON_POOLING') ?: env('POSTGRES_URL'),
+            'database_url' => database_url_from_env(),
             'site_url'     => env('SITE_URL'),
             'setup_key'    => env('RECOVERY_KEY'),
         ];
         $config = array_merge($config, array_filter($env, fn($v) => $v !== ''));
     }
     return $config[$key] ?? null;
+}
+
+/* Adresse Postgres : noms standard de Neon, puis les mêmes avec un préfixe choisi
+   à la connexion de la base dans Vercel (ex. STORAGE_DATABASE_URL). Connexion directe d'abord. */
+function database_url_from_env(): string
+{
+    $names = ['DATABASE_URL_UNPOOLED', 'DATABASE_URL', 'POSTGRES_URL_NON_POOLING', 'POSTGRES_URL'];
+    foreach ($names as $name) {
+        if (env($name) !== '') {
+            return env($name);
+        }
+    }
+    $all = getenv();
+    foreach ($names as $name) {
+        foreach ($all as $key => $value) {
+            if (str_ends_with((string) $key, '_' . $name) && str_starts_with(trim((string) $value), 'postgres')) {
+                return trim((string) $value);
+            }
+        }
+    }
+    return '';
 }
 
 function env(string $name): string
